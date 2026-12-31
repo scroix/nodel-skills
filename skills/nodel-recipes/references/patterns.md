@@ -19,7 +19,7 @@ Reusable patterns for common device control scenarios.
 
 ```python
 param_ipAddress = Parameter({'title': 'IP Address', 'schema': {'type': 'string'}})
-param_port = Parameter({'title': 'Port', 'schema': {'type': 'integer'}, 'default': 9999})
+param_port = Parameter({'title': 'Port', 'schema': {'type': 'integer', 'hint': '9999'}})
 
 tcp = None
 
@@ -56,9 +56,8 @@ def on_data(data):
 
 local_event_Power = LocalEvent({'schema': {'type': 'string'}})
 
-@local_action({'schema': {'type': 'string', 'enum': ['On', 'Off']}})
+@local_action({'group': 'Power', 'schema': {'type': 'string', 'enum': ['On', 'Off']}})
 def Power(arg):
-    '''{"group": "Power"}'''
     tcp.send('POWER %s\r\n' % arg)
 
 def poll_status():
@@ -256,6 +255,8 @@ def read_text(path):
 ### JSON-RPC Pattern
 
 ```python
+from java.lang import Exception as JavaException  # get_url and json_decode raise these
+
 HTTP_PORT = 9999
 
 def api_call(method, params):
@@ -274,12 +275,12 @@ def api_call(method, params):
         response = json_decode(raw_response)
 
         if response.get('error'):
-            raise Exception(response['error'].get('message', 'Unknown error'))
+            raise Exception(response['error'].get('message') or 'Unknown error')
 
-        mark_received()
+        mark_received()  # defined in the Health Status Pattern
         return response.get('result')
 
-    except Exception, e:
+    except (Exception, JavaException), e:
         console.error('API call failed: %s' % e)
         raise
 ```
@@ -287,6 +288,8 @@ def api_call(method, params):
 ### REST API Pattern
 
 ```python
+from java.lang import Exception as JavaException
+
 BASE_URL = None
 
 @after_main
@@ -297,9 +300,9 @@ def setup():
 def api_get(endpoint):
     try:
         response = get_url('%s%s' % (BASE_URL, endpoint))
-        mark_received()
+        mark_received()  # defined in the Health Status Pattern
         return json_decode(response)
-    except Exception, e:
+    except (Exception, JavaException), e:
         console.error('GET %s failed: %s' % (endpoint, e))
         return None
 
@@ -311,7 +314,7 @@ def api_post(endpoint, data):
                           contentType='application/json')
         mark_received()
         return json_decode(response)
-    except Exception, e:
+    except (Exception, JavaException), e:
         console.error('POST %s failed: %s' % (endpoint, e))
         return None
 ```
@@ -321,97 +324,79 @@ def api_post(endpoint, data):
 ### Build from Device Discovery
 
 ```python
-SOURCES = []
-SOURCE_NAMES = []
+from java.lang import Exception as JavaException
+
+# BASE_URL is set as in the REST API pattern
+local_event_Source = LocalEvent({'group': 'Sources', 'schema': {'type': 'string'}})
 
 def discover_sources():
-    global SOURCES, SOURCE_NAMES
-    response = api_get('/sources')
+    try:
+        # get_url returns text. json_decode rejects a top-level array, so wrap it
+        text = get_url('%s/sources' % BASE_URL)
+        sources = json_decode('{"items": %s}' % text)['items']
+    except (Exception, JavaException), e:
+        console.warn('Cannot read the sources, retrying in 30 seconds: %s' % e)
+        call(discover_sources, 30)
+        return
 
-    SOURCES = response or []
-    SOURCE_NAMES = [s['name'] for s in SOURCES]
+    for source in sources:
+        name = source['name']
+        if not lookup_local_action('Source %s' % name):
+            create_source(source['id'], name)
 
-    # Build action with dynamic enum
-    global source_action
-    if lookup_local_action('Source'):
-        return  # Already created
-
-    source_action = create_local_action('Source',
-        lambda arg: select_source(arg),
-        {
-            'group': 'Sources',
-            'schema': {'type': 'string', 'enum': SOURCE_NAMES}
-        })
-
-    # Create discrete join for each source
-    for source in SOURCE_NAMES:
-        create_discrete_source(source)
-
-def create_discrete_source(name):
-    event = create_local_event('Source %s' % name,
+def create_source(source_id, name):
+    active = create_local_event('Source %s' % name,
         {'group': 'Sources', 'schema': {'type': 'boolean'}})
+    create_local_action('Source %s' % name,
+        lambda arg: select_source(source_id, name), {'group': 'Sources'})
+    local_event_Source.addEmitHandler(lambda arg: active.emitIfDifferent(arg == name))
 
-    action = create_local_action('Source %s' % name,
-        lambda arg, n=name: select_source(n),
-        {'group': 'Sources'})
-
-    # Update discrete event when main event changes
-    main_event = lookup_local_event('Source')
-    if main_event:
-        main_event.addEmitHandler(lambda arg, e=event, n=name: e.emitIfDifferent(arg == n))
+def select_source(source_id, name):
+    get_url('%s/route' % BASE_URL, method='POST',
+            post=json_encode({'source': source_id}), contentType='application/json')
+    local_event_Source.emit(name)
 ```
 
 ## Process Control
 
 ### Application Launcher
 
+A `Process` starts with the node and relaunches after every exit. This version runs the app only between `Start` and `Stop`.
+
 ```python
-param_command = Parameter({
-    'title': 'Command',
-    'schema': {'type': 'string'},
-    'default': '/usr/bin/app'
-})
-
-param_workingDir = Parameter({
-    'title': 'Working Directory',
-    'schema': {'type': 'string'},
-    'default': '/opt/app'
-})
-
-_process = None
+param_command = Parameter({'title': 'Command', 'schema': {'type': 'string', 'hint': '/usr/bin/app'}})
+param_workingDir = Parameter({'title': 'Working Directory', 'schema': {'type': 'string', 'hint': '/opt/app'}})
 
 local_event_Running = LocalEvent({'schema': {'type': 'boolean'}})
 
-@local_action({})
-def Start(arg=None):
-    '''{"group": "Control"}'''
-    global _process
-    if _process:
-        console.warn('Already running')
-        return
-
-    _process = Process([param_command],
-                       working=param_workingDir,
-                       stdout=on_stdout,
-                       stopped=on_stopped)
+def on_started():
     local_event_Running.emit(True)
 
-@local_action({})
-def Stop(arg=None):
-    '''{"group": "Control"}'''
-    global _process
-    if _process:
-        _process.close()
-        _process = None
-
-def on_stdout(line):
-    console.log(line)
-
-def on_stopped():
-    global _process
-    _process = None
+def on_stopped(exit_code):
+    _process.stop()  # cancel the automatic relaunch
     local_event_Running.emit(False)
-    console.warn('Process stopped')
+    console.warn('Process stopped with exit code %s' % exit_code)
+
+_process = Process(None, started=on_started, stopped=on_stopped,
+                   stdout=lambda line: console.log(line))
+_process.stop()  # nothing runs until Start
+
+@local_action({'group': 'Control'})
+def Start(arg=None):
+    if is_blank(param_command):
+        console.error('No command is configured')
+        return
+    _process.setCommand([param_command])
+    _process.setWorking(param_workingDir or None)
+    _process.start()
+
+@local_action({'group': 'Control'})
+def Stop(arg=None):
+    _process.stop()
+
+@at_cleanup
+def dispose():
+    _process.close()
 ```
 
 ## Chained Operations

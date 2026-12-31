@@ -26,6 +26,17 @@ except Exception as e:  # SyntaxError!
     console.error(f'Failed: {e}')  # f-strings don't exist!
 ```
 
+`Exception` covers Python errors only. `get_url`, `json_decode` and other toolkit calls raise Java exceptions, so catch both around them:
+
+```python
+from java.lang import Exception as JavaException
+
+try:
+    reply = get_url(url)
+except (Exception, JavaException), e:
+    console.error('Error: %s' % e)
+```
+
 ### String Formatting
 
 ```python
@@ -209,8 +220,9 @@ These are available in Jython and commonly used in Nodel recipes.
 ### Safe Dictionary Access
 
 ```python
-# Get with default
+# A plain Python dict takes a default. A map from json_decode or an action argument does not
 value = mydict.get('key', 'default')
+value = dict(decoded).get('key', 'default')
 
 # Check existence
 if 'key' in mydict:

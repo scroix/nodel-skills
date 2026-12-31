@@ -21,7 +21,7 @@ Common patterns and examples for building Nodel dashboards.
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <?xml-stylesheet type="text/xsl" href="v1/index.xsl"?>
-<pages title='AV Control' theme='dark'>
+<pages title='AV Control'>
   <page title='Sources'>
     <row>
       <column sm='6'>
@@ -80,7 +80,7 @@ Common patterns and examples for building Nodel dashboards.
 
 ## Admin Lock Pattern
 
-Protect settings with PIN code:
+Keep settings on a wall panel hidden until someone enters the PIN. They hide again after a timeout.
 
 ```xml
 <row>
@@ -107,7 +107,9 @@ Supporting Python code:
 ```python
 local_event_AdminEnabled = LocalEvent({'schema': {'type': 'boolean'}})
 local_event_AdminDisabled = LocalEvent({'schema': {'type': 'boolean'}})
+# The keypad compares with this event, so it must hold the PIN before anyone unlocks
 local_event_ConfirmCode = LocalEvent({'schema': {'type': 'string'}})
+param_adminPin = Parameter({'title': 'Admin PIN', 'schema': {'type': 'string'}})
 
 ADMIN_TIMEOUT = 5  # minutes
 
@@ -124,6 +126,7 @@ admin_timer = Timer(lambda: set_admin_enabled(False), ADMIN_TIMEOUT * 60, stoppe
 
 @after_main
 def initAdmin():
+    local_event_ConfirmCode.emit(param_adminPin or 'not set')  # stays locked until a PIN is set
     set_admin_enabled(False)
 
 @local_action({})
@@ -212,6 +215,15 @@ When device capabilities are discovered at runtime:
     <dynamicbuttongroup join='Preset' data='presetData'/>
   </column>
 </row>
+```
+
+```python
+local_event_sourceData = LocalEvent({'schema': {'type': 'array', 'items': {'type': 'object', 'properties': {
+    'key': {'type': 'string'}, 'value': {'type': 'string'}}}}})
+
+@after_main
+def publish_sources():
+    local_event_sourceData.emit([{'key': 'hdmi1', 'value': 'HDMI 1'}, {'key': 'hdmi2', 'value': 'HDMI 2'}])
 ```
 
 ## Confirmation Dialogs

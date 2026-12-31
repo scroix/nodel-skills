@@ -42,6 +42,16 @@ curl -X POST "http://localhost:8085/REST/nodes/My%20Node/actions/Power/call" \
 - Add `?trace` only when diagnosing serialization, Python, or unexpected server errors; routing and not-found failures deliberately omit stack traces.
 - Preserve unrelated nodes, parameters, bindings, scripts, and files.
 
+## Gotchas
+
+- `params/save` and `remote/save` replace the whole set. Anything left out is cleared. GET the current set, change the one value, then POST all of it.
+- An action call returns `200` even when the handler raises or the device is offline. Read the console to learn what happened.
+- A GET on `/actions/{name}/call` runs the action too.
+- Script load errors appear in the node's `/console` as `err` entries, not in the host `/REST/logs`.
+- "'main' completed with errors" means the node's timers and connections never started.
+- `script/save` reloads the node by itself within about ten seconds. No restart call is needed.
+- "This document cannot be formatted as intended. It uses XSLT" means the browser is Chrome 158 or later and the host is older than v2.2.1.561. `/build.json` on the host shows its release. REST still works, and upgrading the host brings the pages back.
+
 ## Debugging Order
 
 1. Confirm the node exists and inspect discovery when remote visibility matters.

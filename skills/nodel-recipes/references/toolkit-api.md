@@ -29,11 +29,11 @@ param_ipAddress = Parameter({
     'order': 1
 })
 
-# Integer with default
+# Integer with a fallback. An unset parameter is None, so use: param_port or DEFAULT_PORT
+DEFAULT_PORT = 9999
 param_port = Parameter({
     'title': 'Port',
-    'schema': {'type': 'integer'},
-    'default': 9999,
+    'schema': {'type': 'integer', 'hint': str(DEFAULT_PORT)},
     'order': 2
 })
 
@@ -41,15 +41,13 @@ param_port = Parameter({
 param_protocol = Parameter({
     'title': 'Protocol',
     'schema': {'type': 'string', 'enum': ['TCP', 'UDP', 'HTTP']},
-    'default': 'TCP',
     'order': 3
 })
 
 # Boolean toggle
 param_enabled = Parameter({
     'title': 'Enabled',
-    'schema': {'type': 'boolean'},
-    'default': True
+    'schema': {'type': 'boolean'}
 })
 
 # Object with nested properties
@@ -73,15 +71,13 @@ Commands this node exposes:
 
 ```python
 # Decorator style
-@local_action({'schema': {'type': 'string', 'enum': ['On', 'Off']}})
+@local_action({'group': 'Power', 'order': 1, 'schema': {'type': 'string', 'enum': ['On', 'Off']}})
 def power(arg):
-    '''{"group": "Power", "order": 1}'''
     tcp.send('POWER %s\r\n' % arg)
 
 # No argument action
-@local_action({})
+@local_action({'group': 'Status'})
 def refresh(arg=None):
-    '''{"group": "Status"}'''
     poll_status()
 
 # Complex argument
@@ -93,6 +89,7 @@ def refresh(arg=None):
     }
 }})
 def setLevel(arg):
+    arg = dict(arg)  # arrives as a Java map, whose get() takes no default
     channel = arg.get('channel', 1)
     value = arg.get('value', 0)
     tcp.send('LEVEL %d %d\r\n' % (channel, value))
@@ -152,21 +149,18 @@ Call actions on other nodes:
 # Define remote action (bound via web interface)
 remote_action_DisplayPower = RemoteAction()
 
-# Call it
-remote_action_DisplayPower.call('On')
+# Call it from main(), a callback or an action, never while the script loads
+def show_on():
+    remote_action_DisplayPower.call('On')
 
 # With metadata
 remote_action_ProjectorPower = RemoteAction({'group': 'Projector'})
 
-# Create remote action dynamically (optionally suggest binding target)
-remote_action_DynPower = create_remote_action(
-    'DynPower',
-    {'group': 'Projector'},
-    suggestedNode='Display Node',
-    suggestedAction='Power')
-
-# Lookup by name
-same_action = lookup_remote_action('DynPower')
+# Create dynamically, inside main() or later (optionally suggest a binding target)
+def main():
+    create_remote_action('DynPower', {'group': 'Projector'},
+        suggestedNode='Display Node', suggestedAction='Power')
+    lookup_remote_action('DynPower').call('On')
 ```
 
 ## Events
@@ -178,7 +172,6 @@ State this node emits:
 ```python
 # Simple event
 local_event_Power = LocalEvent({'schema': {'type': 'string'}})
-local_event_Power.emit('On')
 
 # Alias for event creation
 signal = Signal('Heartbeat', {'group': 'Status'})
@@ -193,14 +186,14 @@ local_event_Status = LocalEvent({
         }
     }
 })
-local_event_Status.emit({'level': 0, 'message': 'OK'})
 
-# Get current value
-current = local_event_Status.getArg()
-last_update = local_event_Status.getTimestamp()
-
-# Emit only if different
-local_event_Power.emitIfDifferent('On')
+# Emit and read from main(), a callback or an action, never while the script loads
+@after_main
+def report():
+    local_event_Status.emit({'level': 0, 'message': 'OK'})
+    local_event_Power.emitIfDifferent('On')
+    current = local_event_Status.getArg()
+    last_update = local_event_Status.getTimestamp()
 ```
 
 ### Dynamic Event Creation
@@ -250,16 +243,10 @@ def remote_event_ProjectorStatus(arg):
     '''{"group":"Projector"}'''
     console.info('Projector: %s' % arg)
 
-# Decorator style
-@remote_event({'group': 'Projector'}, suggestedNode='Display Node', suggestedEvent='Status')
-def DisplayStatus2(arg):
-    console.info('Display status 2: %s' % arg)
-
-# Runtime creation
-create_remote_event('DynStatus', lambda arg: console.info(arg),
-    {'group': 'Projector'}, suggestedNode='Display Node', suggestedEvent='Status')
-
-event_ref = lookup_remote_event('DynStatus')
+# Runtime creation, inside main() or later
+def main():
+    create_remote_event('DynStatus', lambda arg: console.info(arg),
+        {'group': 'Projector'}, suggestedNode='Display Node', suggestedEvent='Status')
 ```
 
 ## Console Logging
@@ -276,7 +263,7 @@ console.error("Red - error")
 ### Repeating Timer
 
 ```python
-# Poll every 30 seconds
+# Poll every 30 seconds. The first call comes after 30 seconds
 def poll():
     tcp.send('STATUS?\r\n')
 
@@ -606,8 +593,9 @@ Source recipe: official `Diagnostics/Windows Excessive Resource Use Diagnostics/
 # Encode to JSON string
 text = json_encode({'key': 'value', 'number': 42})
 
-# Decode from JSON string
+# Decode a JSON object. Arrays and bare values raise, so wrap an array first
 obj = json_decode('{"key": "value"}')
+items = json_decode('{"items": %s}' % '[1, 2]')['items']
 ```
 
 ### Date/Time
@@ -651,8 +639,8 @@ text = str(value) if value is not None else ''
 if is_empty([]):
     pass
 
-# Constant empty value for comparisons
-if value == EMPTY:
+# Empty sequence to fall back on when a value may be None
+for item in value or EMPTY:
     pass
 
 # Deep equality comparison
@@ -676,12 +664,12 @@ def bootstrap():
     console.info('Bootstrapping...')
 
 def main():
-    '''Called when node starts, before parameters are loaded.'''
+    '''Called when the node starts. Parameter values are available.'''
     console.info('Node starting')
 
 @after_main
 def setup():
-    '''Called after main() and parameter values are available.'''
+    '''Called after main().'''
     tcp.setDest('%s:%s' % (param_ipAddress, param_port))
 
 @at_cleanup

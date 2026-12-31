@@ -166,7 +166,7 @@ curl http://localhost:8085/REST/nodes/My%20Node/params/schema
 curl http://localhost:8085/REST/nodes/My%20Node/params
 # Returns: {"ipAddress": "192.168.1.100", "port": 9999}
 
-# Save parameter values
+# Save parameter values. This replaces the whole set, so send every value
 curl -X POST "http://localhost:8085/REST/nodes/My%20Node/params/save" \
   -H "Content-Type: application/json" \
   -d '{"ipAddress": "192.168.1.101", "port": 9999}'
@@ -182,7 +182,7 @@ curl http://localhost:8085/REST/nodes/My%20Node/remote/schema
 curl http://localhost:8085/REST/nodes/My%20Node/remote
 # Returns: {"actions": {...}, "events": {...}}
 
-# Save remote bindings
+# Save remote bindings. This replaces the whole set, so send every binding
 curl -X POST "http://localhost:8085/REST/nodes/My%20Node/remote/save" \
   -H "Content-Type: application/json" \
   -d '{"actions":{"DisplayPower":{"node":"Display Node","action":"Power"}},"events":{"DisplayStatus":{"node":"Display Node","event":"Status"}}}'
