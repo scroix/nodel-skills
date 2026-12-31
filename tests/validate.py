@@ -760,7 +760,7 @@ def validate_frontend(base_url: str) -> None:
     report("[frontend] Rendering the documented component fixture in headless Chromium")
     reduced_name = re.sub(r"[\s\-_.]", "", RECIPE_NODE)
     page_url = f"{base_url}/nodes/{reduced_name}/"
-    status, xml = request(base_url, f"/nodes/{reduced_name}/index.xml")
+    status, xml = request(base_url, f"/nodes/{reduced_name}/index.xml?_raw=1")
     if status != 200 or b"<pages" not in xml:
         raise ValidationFailure(f"Fixture index.xml was not served correctly (HTTP {status})")
     status, xsl = request(base_url, f"/nodes/{reduced_name}/v1/index.xsl")
