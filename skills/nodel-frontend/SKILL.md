@@ -41,7 +41,8 @@ nodes/My Node/
       <column xs='12' sm='6'>
         <title>Power</title>
         <button action='Power' arg='On'>Turn On</button>
-        <status event='Power'>Current power</status>
+        <field event='Power'/>
+        <status event='Status'>Status</status>
       </column>
     </row>
   </page>
@@ -60,6 +61,15 @@ Remove the `css` or `js` attribute when the corresponding file does not exist.
 - Put `<row>` elements directly under `<footer>`.
 - Setting `core` on `<pages>` skips custom CSS and JavaScript loading.
 - Do not listen for a `nodel-event` DOM event. The renderer updates bound elements directly; observe the property it changes when custom JavaScript must react.
+
+## Gotchas
+
+- `<status>` renders `{'level': 0-5, 'message': '...'}`: 0 green, 1 amber, 2 to 4 red, 5 blue. A boolean changes only the colour. Strings and numbers are ignored and it stays on "Unknown". Use `<field event='...'/>` for plain text.
+- Leave `theme` off for the dark look. `theme='default'` is the light one. No other stylesheet ships, so any other value loads nothing and the page renders unstyled.
+- The `data` event of `dynamicselect` and `dynamicbuttongroup` must emit a list of `{'value': 'Label', 'key': 'argument'}`. `key` is optional. Plain strings render as blank options.
+- `confirm='code'` is the PIN lock for wall panels. It opens a keypad and compares the entry with the last value of a local event named `ConfirmCode`. Until the recipe emits one, no keypad appears and anyone can confirm. Panels sit on a private AV network, so checking the PIN on the panel is enough. Don't build another keypad or check the PIN in the recipe.
+- For a boolean event, `showevent` ignores `showvalue`: true shows the element and false hides it. To show something while a flag is off, emit a second, inverted event or use string values.
+- Chrome 158 and later cannot show any page from a host older than v2.2.1.561, dashboards included. The browser says "This document cannot be formatted as intended. It uses XSLT". Upgrading the host fixes it and the dashboard file needs no change. Keep its `xml-stylesheet` line exactly as shown, because newer hosts look for that line to render the page themselves.
 
 ## Binding Conventions
 

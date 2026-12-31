@@ -21,7 +21,7 @@ Complete reference for all Nodel frontend UI components.
 ### pages (Root Element)
 
 ```xml
-<pages title='Dashboard' theme='dark' logo='logo.png' css='custom.css' js='custom.js'>
+<pages title='Dashboard' logo='logo.png' css='custom.css' js='custom.js'>
   ...
 </pages>
 ```
@@ -29,7 +29,7 @@ Complete reference for all Nodel frontend UI components.
 | Attribute | Description |
 |-----------|-------------|
 | `title` | Dashboard title displayed in header |
-| `theme` | Passed through to Bootstrap navbar style (`navbar-{theme}`) and CSS file selection (`components.{theme}.css`) |
+| `theme` | Omit for the dark look. `default` is the light theme. Any other value requests a stylesheet that does not ship |
 | `logo` | Path to custom logo image |
 | `css` | Path to custom CSS file |
 | `js` | Path to custom JavaScript file |
@@ -192,7 +192,7 @@ Groups buttons horizontally.
 | Attribute | Description |
 |-----------|-------------|
 | `join` | Action and event name |
-| `data` | Event containing button data array |
+| `data` | Event holding a list of `{'value': 'Label', 'key': 'argument'}`. `key` is optional |
 | `confirmtext` | Confirmation message |
 | `confirmtitle` | Confirmation title |
 
@@ -259,7 +259,7 @@ Dropdown selection.
 
 | Attribute | Description |
 |-----------|-------------|
-| `data` | Event containing options array |
+| `data` | Event holding a list of `{'value': 'Label', 'key': 'argument'}`. `key` is optional |
 | `event` | Event for current value |
 | `action` | Action to invoke |
 
@@ -298,7 +298,7 @@ Dropdown selection.
 
 | Attribute | Description |
 |-----------|-------------|
-| `event` | Event for status value |
+| `event` | Event holding `{'level': 0-5, 'message': '...'}`. Strings and numbers are ignored |
 | `page` | Navigate to page on click |
 
 ### badge

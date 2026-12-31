@@ -100,13 +100,13 @@ curl ".../eval?expr=local_event_Status.getArg()"
 **Causes:**
 1. **Syntax error in script.py**
    ```bash
-   # Check framework logs
-   curl "http://localhost:8085/REST/logs?from=0&max=50"
+   # Check the node console for err entries
+   curl "http://localhost:8085/REST/nodes/My%20Node/console?from=0&max=50"
    ```
-   Look for Python exceptions mentioning your node name.
+   The traceback names the file and line.
 
 2. **Top-level load failure**
-   `main()` is optional. Nodel explicitly continues when it is absent, so inspect the framework error for the actual script load or binding failure.
+   `main()` is optional. Nodel explicitly continues when it is absent, so look in the node console for the actual script load or binding failure.
 
 3. **Import error**
    Using modules not available in Jython 2.5.

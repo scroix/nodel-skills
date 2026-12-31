@@ -1,13 +1,11 @@
 param_ipAddress = Parameter({
     'title': 'IP Address',
-    'schema': {'type': 'string'},
-    'default': '127.0.0.1'
+    'schema': {'type': 'string', 'hint': '127.0.0.1'}
 })
 
 param_port = Parameter({
     'title': 'Port',
-    'schema': {'type': 'integer'},
-    'default': 9999
+    'schema': {'type': 'integer', 'hint': '9999'}
 })
 
 _isConnected = False
